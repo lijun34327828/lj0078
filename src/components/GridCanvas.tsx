@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { useGameStore } from '@/store/gameStore';
 import { getCurrentLevel } from '@/data/levels';
@@ -6,10 +6,21 @@ import { getFlowerById } from '@/data/flowers';
 import type { Flower as FlowerType, PlacedFlower } from '@/types';
 
 export default function GridCanvas() {
-  const { currentLevel, placedFlowers, placeFlower, removePlacedFlower, judgeResult } = useGameStore();
+  const {
+    currentLevel,
+    placedFlowers,
+    placeFlower,
+    removePlacedFlower,
+    judgeResult,
+    touchDraggingFlower,
+    setTouchDragOverCell,
+    touchDragOverCell,
+    setTouchDraggingFlower,
+  } = useGameStore();
   const level = getCurrentLevel(currentLevel);
   const [dragOverCell, setDragOverCell] = useState<string | null>(null);
   const [hoveredPlaced, setHoveredPlaced] = useState<string | null>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
 
   const placedMap = useMemo(() => {
     const map = new Map<string, PlacedFlower>();
@@ -52,9 +63,67 @@ export default function GridCanvas() {
     }
   };
 
+  const getCellFromPoint = (clientX: number, clientY: number): { row: number; col: number } | null => {
+    const el = document.elementFromPoint(clientX, clientY) as HTMLElement | null;
+    if (!el) return null;
+    const cellEl = el.closest('[data-row][data-col]') as HTMLElement | null;
+    if (!cellEl) return null;
+    const row = parseInt(cellEl.dataset.row || '', 10);
+    const col = parseInt(cellEl.dataset.col || '', 10);
+    if (isNaN(row) || isNaN(col)) return null;
+    return { row, col };
+  };
+
+  useEffect(() => {
+    const handleTouchMove = (e: TouchEvent) => {
+      if (!touchDraggingFlower) return;
+      e.preventDefault();
+      const touch = e.touches[0];
+      const cell = getCellFromPoint(touch.clientX, touch.clientY);
+      if (cell) {
+        setTouchDragOverCell(`${cell.row}-${cell.col}`);
+      } else {
+        setTouchDragOverCell(null);
+      }
+    };
+
+    const handleTouchEnd = (e: TouchEvent) => {
+      if (!touchDraggingFlower) return;
+      const touch = e.changedTouches[0];
+      const cell = getCellFromPoint(touch.clientX, touch.clientY);
+      if (cell) {
+        placeFlower({
+          flowerId: touchDraggingFlower.id,
+          category: touchDraggingFlower.category,
+          row: cell.row,
+          col: cell.col,
+        });
+      }
+      setTouchDragOverCell(null);
+      setTouchDraggingFlower(null);
+    };
+
+    const handleTouchCancel = () => {
+      setTouchDragOverCell(null);
+      setTouchDraggingFlower(null);
+    };
+
+    if (touchDraggingFlower) {
+      window.addEventListener('touchmove', handleTouchMove, { passive: false });
+      window.addEventListener('touchend', handleTouchEnd);
+      window.addEventListener('touchcancel', handleTouchCancel);
+    }
+
+    return () => {
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('touchend', handleTouchEnd);
+      window.removeEventListener('touchcancel', handleTouchCancel);
+    };
+  }, [touchDraggingFlower, setTouchDragOverCell, setTouchDraggingFlower, placeFlower]);
+
   const getCellStyle = (row: number, col: number): string => {
     const key = `${row}-${col}`;
-    const isOver = dragOverCell === key;
+    const isOver = dragOverCell === key || touchDragOverCell === key;
     const placed = placedMap.get(key);
     const hasIssue = placed && issueCategories.has(placed.category);
 
@@ -102,6 +171,7 @@ export default function GridCanvas() {
 
       <div className="flex-1 flex items-center justify-center bg-gradient-to-br from-rose-50/50 via-cream-50 to-mint-50/50 rounded-xl p-4 border border-gray-100 overflow-auto">
         <div
+          ref={gridRef}
           className="grid gap-1"
           style={{
             gridTemplateColumns: `repeat(${level.gridCols}, minmax(0, 1fr))`,
@@ -120,6 +190,8 @@ export default function GridCanvas() {
               return (
                 <div
                   key={key}
+                  data-row={row}
+                  data-col={col}
                   className={getCellStyle(row, col)}
                   onDragOver={(e) => handleDragOver(e, row, col)}
                   onDragLeave={handleDragLeave}
@@ -158,7 +230,7 @@ export default function GridCanvas() {
                   {!flower && (
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                       <div className={`w-2 h-2 rounded-full transition-opacity ${
-                        dragOverCell === key ? 'opacity-0' : 'opacity-20'
+                        dragOverCell === key || touchDragOverCell === key ? 'opacity-0' : 'opacity-20'
                       } bg-gray-300`} />
                     </div>
                   )}

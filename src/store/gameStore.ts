@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { GameState, PlacedFlower, JudgeResult } from '@/types';
+import { GameState, PlacedFlower, JudgeResult, Flower } from '@/types';
 import { getCurrentLevel, hasNextLevel, levels } from '@/data/levels';
 import { judgeArrangement } from '@/utils/judge';
 
@@ -12,6 +12,8 @@ interface GameActions {
   closeJudgeResult: () => void;
   nextLevel: () => void;
   goToLevel: (index: number) => void;
+  setTouchDraggingFlower: (flower: Flower | null) => void;
+  setTouchDragOverCell: (cell: string | null) => void;
 }
 
 const generateId = (): string => {
@@ -25,6 +27,8 @@ export const useGameStore = create<GameState & GameActions>((set, get) => ({
   isJudging: false,
   judgeResult: null,
   completedLevels: [],
+  touchDraggingFlower: null,
+  touchDragOverCell: null,
 
   placeFlower: (flower) => {
     const { placedFlowers, history } = get();
@@ -115,5 +119,13 @@ export const useGameStore = create<GameState & GameActions>((set, get) => ({
         judgeResult: null,
       });
     }
+  },
+
+  setTouchDraggingFlower: (flower) => {
+    set({ touchDraggingFlower: flower });
+  },
+
+  setTouchDragOverCell: (cell) => {
+    set({ touchDragOverCell: cell });
   },
 }));

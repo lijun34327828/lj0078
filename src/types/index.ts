@@ -57,4 +57,6 @@ export interface GameState {
   isJudging: boolean;
   judgeResult: JudgeResult | null;
   completedLevels: string[];
+  touchDraggingFlower: Flower | null;
+  touchDragOverCell: string | null;
 }
