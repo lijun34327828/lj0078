@@ -3,7 +3,7 @@ import { useGameStore } from '@/store/gameStore';
 import { levels } from '@/data/levels';
 
 export default function LevelSelector() {
-  const { currentLevel, completedLevels, goToLevel } = useGameStore();
+  const { currentLevel, completedLevels, goToLevel, levelScores } = useGameStore();
 
   return (
     <div className="bg-white rounded-2xl shadow-lg shadow-black/5 p-5 border border-white">
@@ -16,6 +16,7 @@ export default function LevelSelector() {
           const isCompleted = completedLevels.includes(level.id);
           const isCurrent = currentLevel === idx;
           const isUnlocked = idx === 0 || completedLevels.includes(levels[idx - 1].id);
+          const bestStars = levelScores[level.id]?.bestStars || 0;
 
           return (
             <button
@@ -36,12 +37,17 @@ export default function LevelSelector() {
               <span className="text-xs font-bold">
                 {level.levelNumber}
               </span>
-              {isCompleted && !isCurrent && (
-                <Star
-                  size={12}
-                  className="absolute top-1 right-1 text-mint-500"
-                  fill="currentColor"
-                />
+              {bestStars > 0 && !isCurrent && (
+                <div className="absolute top-1 right-1 flex gap-0.5">
+                  {Array.from({ length: bestStars }).map((_, i) => (
+                    <Star
+                      key={i}
+                      size={10}
+                      className="text-yellow-400"
+                      fill="currentColor"
+                    />
+                  ))}
+                </div>
               )}
               {!isUnlocked && (
                 <Lock size={12} className="absolute top-1 right-1 text-gray-300" />

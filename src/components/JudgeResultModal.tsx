@@ -1,12 +1,17 @@
 import { useEffect, useMemo } from 'react';
-import { X, CheckCircle2, XCircle, ArrowRight, AlertTriangle } from 'lucide-react';
+import { X, CheckCircle2, XCircle, ArrowRight, AlertTriangle, Clock, Footprints, Star } from 'lucide-react';
 import { useGameStore } from '@/store/gameStore';
-import { hasNextLevel } from '@/data/levels';
+import { hasNextLevel, getCurrentLevel } from '@/data/levels';
+import { formatTime } from '@/utils/scoring';
 
 const CONFETTI_COLORS = ['#ec4899', '#f472b6', '#22c55e', '#4ade80', '#facc15', '#f59e0b', '#a78bfa', '#60a5fa'];
 
 export default function JudgeResultModal() {
-  const { isJudging, judgeResult, closeJudgeResult, nextLevel, currentLevel } = useGameStore();
+  const { isJudging, judgeResult, closeJudgeResult, nextLevel, currentLevel, lastScore, levelScores } = useGameStore();
+
+  const level = getCurrentLevel(currentLevel);
+  const bestRecord = levelScores[level.id];
+  const isNewBest = lastScore && bestRecord && lastScore.timeUsed === bestRecord.bestTime && lastScore.stars === bestRecord.bestStars;
 
   const confettiPieces = useMemo(() => {
     if (!judgeResult?.passed) return [];
@@ -98,6 +103,51 @@ export default function JudgeResultModal() {
           <p className="text-center text-gray-500 text-sm mb-5">
             {passed ? '恭喜你顺利通关本关！' : '请根据下方提示调整你的搭配'}
           </p>
+
+          {passed && lastScore && (
+            <div className="mb-5 space-y-3">
+              <div className="flex justify-center gap-2 py-2">
+                {[1, 2, 3].map((star) => (
+                  <Star
+                    key={star}
+                    size={36}
+                    className={`transition-all duration-500 ${
+                      star <= lastScore.stars
+                        ? 'text-yellow-400 drop-shadow-lg scale-110'
+                        : 'text-gray-200'
+                    }`}
+                    fill={star <= lastScore.stars ? 'currentColor' : 'none'}
+                    style={{ animationDelay: `${star * 0.2}s` }}
+                  />
+                ))}
+              </div>
+              {isNewBest && (
+                <p className="text-center text-yellow-500 font-semibold text-sm animate-pulse">
+                  🏆 新纪录！
+                </p>
+              )}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-blue-50 rounded-xl p-3 text-center">
+                  <div className="flex items-center justify-center gap-1 text-blue-400 text-xs mb-1">
+                    <Clock size={14} />
+                    通关用时
+                  </div>
+                  <div className="font-display text-xl font-bold text-blue-600">
+                    {formatTime(lastScore.timeUsed)}
+                  </div>
+                </div>
+                <div className="bg-purple-50 rounded-xl p-3 text-center">
+                  <div className="flex items-center justify-center gap-1 text-purple-400 text-xs mb-1">
+                    <Footprints size={14} />
+                    操作步数
+                  </div>
+                  <div className="font-display text-xl font-bold text-purple-600">
+                    {lastScore.steps}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           {!passed && judgeResult.issues.length > 0 && (
             <div className="space-y-2 mb-5">

@@ -1,11 +1,21 @@
-import { Trophy, ChevronRight, Star } from 'lucide-react';
+import { useEffect } from 'react';
+import { Trophy, ChevronRight, Star, Clock, Footprints } from 'lucide-react';
 import { useGameStore } from '@/store/gameStore';
 import { getCurrentLevel, levels } from '@/data/levels';
+import { formatTime } from '@/utils/scoring';
 
 export default function LevelHeader() {
-  const { currentLevel, completedLevels } = useGameStore();
+  const { currentLevel, completedLevels, elapsedTime, steps, levelScores, tickTimer } = useGameStore();
   const level = getCurrentLevel(currentLevel);
   const isCompleted = completedLevels.includes(level.id);
+  const bestStars = levelScores[level.id]?.bestStars || 0;
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      tickTimer();
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [tickTimer]);
 
   return (
     <div className="bg-gradient-to-r from-rose-500 via-pink-500 to-rose-600 rounded-2xl p-6 shadow-lg shadow-rose-500/20 text-white overflow-hidden relative">
@@ -32,7 +42,38 @@ export default function LevelHeader() {
             <p className="text-sm text-white/80 mt-0.5">{level.sceneDescription}</p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="text-center bg-white/15 backdrop-blur rounded-xl px-4 py-2 min-w-[72px]">
+            <div className="flex items-center gap-1 text-xs text-white/70 justify-center">
+              <Clock size={12} />
+              用时
+            </div>
+            <div className="font-display text-lg font-bold">
+              {formatTime(elapsedTime)}
+            </div>
+          </div>
+          <div className="text-center bg-white/15 backdrop-blur rounded-xl px-4 py-2 min-w-[72px]">
+            <div className="flex items-center gap-1 text-xs text-white/70 justify-center">
+              <Footprints size={12} />
+              步数
+            </div>
+            <div className="font-display text-lg font-bold">
+              {steps}
+            </div>
+          </div>
+          {bestStars > 0 && (
+            <div className="text-center bg-yellow-400/20 backdrop-blur rounded-xl px-4 py-2 min-w-[72px]">
+              <div className="flex items-center gap-1 text-xs text-yellow-200 justify-center">
+                <Star size={12} fill="currentColor" />
+                最佳
+              </div>
+              <div className="font-display text-lg font-bold text-yellow-300 flex items-center justify-center gap-0.5">
+                {Array.from({ length: bestStars }).map((_, i) => (
+                  <Star key={i} size={14} fill="currentColor" />
+                ))}
+              </div>
+            </div>
+          )}
           <div className="text-center bg-white/15 backdrop-blur rounded-xl px-5 py-2">
             <div className="flex items-center gap-1 text-xs text-white/70">
               <Trophy size={12} />

@@ -50,6 +50,11 @@ export interface JudgeResult {
   issues: JudgeIssue[];
 }
 
+export interface LevelScoreRecord {
+  bestStars: 0 | 1 | 2 | 3;
+  bestTime: number | null;
+}
+
 export interface GameState {
   currentLevel: number;
   placedFlowers: PlacedFlower[];
@@ -59,4 +64,9 @@ export interface GameState {
   completedLevels: string[];
   touchDraggingFlower: Flower | null;
   touchDragOverCell: string | null;
+  startTime: number | null;
+  elapsedTime: number;
+  steps: number;
+  levelScores: Record<string, LevelScoreRecord>;
+  lastScore: { stars: 1 | 2 | 3; timeUsed: number; steps: number } | null;
 }

@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import LevelHeader from '@/components/LevelHeader';
 import RequirementsPanel from '@/components/RequirementsPanel';
 import FlowerPanel from '@/components/FlowerPanel';
@@ -5,9 +6,23 @@ import GridCanvas from '@/components/GridCanvas';
 import ControlBar from '@/components/ControlBar';
 import JudgeResultModal from '@/components/JudgeResultModal';
 import LevelSelector from '@/components/LevelSelector';
-import { Flower2 } from 'lucide-react';
+import AchievementModal from '@/components/AchievementModal';
+import { Flower2, Trophy, Star } from 'lucide-react';
+import { useGameStore } from '@/store/gameStore';
+import { levels } from '@/data/levels';
 
 export default function Home() {
+  const { initLevelScores, levelScores } = useGameStore();
+  const [showAchievement, setShowAchievement] = useState(false);
+
+  useEffect(() => {
+    initLevelScores();
+  }, [initLevelScores]);
+
+  const totalStars = levels.reduce((sum, level) => {
+    return sum + (levelScores[level.id]?.bestStars || 0);
+  }, 0);
+
   return (
     <div className="min-h-screen py-6 px-4 sm:px-6">
       <div className="max-w-7xl mx-auto">
@@ -23,9 +38,22 @@ export default function Home() {
               <p className="text-xs text-gray-500">拖拽花材 · 创意搭配 · 闯关挑战</p>
             </div>
           </div>
-          <div className="flex items-center gap-2 text-xs text-gray-500 bg-white/80 backdrop-blur px-3 py-1.5 rounded-full shadow-sm">
-            <span className="w-2 h-2 rounded-full bg-mint-500 animate-pulse" />
-            共 6 个主题关卡
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setShowAchievement(true)}
+              className="flex items-center gap-2 text-xs bg-gradient-to-r from-amber-400 to-orange-400 text-white px-4 py-2 rounded-full shadow-md shadow-amber-500/30 hover:shadow-lg hover:scale-105 transition-all"
+            >
+              <Trophy size={16} />
+              <span className="font-semibold">成就</span>
+              <span className="flex items-center gap-0.5 bg-white/20 px-2 py-0.5 rounded-full">
+                <Star size={12} fill="currentColor" />
+                {totalStars}
+              </span>
+            </button>
+            <div className="flex items-center gap-2 text-xs text-gray-500 bg-white/80 backdrop-blur px-3 py-1.5 rounded-full shadow-sm">
+              <span className="w-2 h-2 rounded-full bg-mint-500 animate-pulse" />
+              共 6 个主题关卡
+            </div>
           </div>
         </header>
 
@@ -53,6 +81,7 @@ export default function Home() {
       </div>
 
       <JudgeResultModal />
+      <AchievementModal isOpen={showAchievement} onClose={() => setShowAchievement(false)} />
     </div>
   );
 }

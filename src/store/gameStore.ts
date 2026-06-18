@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { GameState, PlacedFlower, JudgeResult, Flower } from '@/types';
 import { getCurrentLevel, hasNextLevel, levels } from '@/data/levels';
 import { judgeArrangement } from '@/utils/judge';
+import { calculateStars, loadLevelScore, saveLevelScore } from '@/utils/scoring';
 
 interface GameActions {
   placeFlower: (flower: Omit<PlacedFlower, 'id'>) => void;
@@ -14,10 +15,20 @@ interface GameActions {
   goToLevel: (index: number) => void;
   setTouchDraggingFlower: (flower: Flower | null) => void;
   setTouchDragOverCell: (cell: string | null) => void;
+  tickTimer: () => void;
+  initLevelScores: () => void;
 }
 
 const generateId = (): string => {
   return 'placed_' + Math.random().toString(36).slice(2, 11) + Date.now().toString(36);
+};
+
+const initScores = (): Record<string, { bestStars: 0 | 1 | 2 | 3; bestTime: number | null }> => {
+  const scores: Record<string, { bestStars: 0 | 1 | 2 | 3; bestTime: number | null }> = {};
+  levels.forEach((level) => {
+    scores[level.id] = { bestStars: 0, bestTime: null };
+  });
+  return scores;
 };
 
 export const useGameStore = create<GameState & GameActions>((set, get) => ({
@@ -29,10 +40,39 @@ export const useGameStore = create<GameState & GameActions>((set, get) => ({
   completedLevels: [],
   touchDraggingFlower: null,
   touchDragOverCell: null,
+  startTime: null,
+  elapsedTime: 0,
+  steps: 0,
+  levelScores: initScores(),
+  lastScore: null,
+
+  initLevelScores: () => {
+    const scores: Record<string, { bestStars: 0 | 1 | 2 | 3; bestTime: number | null }> = {};
+    let completed: string[] = [];
+    levels.forEach((level) => {
+      const record = loadLevelScore(level.id);
+      scores[level.id] = record;
+      if (record.bestStars > 0) {
+        completed.push(level.id);
+      }
+    });
+    set({ levelScores: scores, completedLevels: completed });
+  },
+
+  tickTimer: () => {
+    const { startTime, isJudging } = get();
+    if (!startTime || isJudging) return;
+    const now = Date.now();
+    const elapsed = Math.floor((now - startTime) / 1000);
+    set({ elapsedTime: elapsed });
+  },
 
   placeFlower: (flower) => {
-    const { placedFlowers, history } = get();
+    const { placedFlowers, history, startTime, steps } = get();
+    const newStartTime = startTime || Date.now();
     set({
+      startTime: newStartTime,
+      steps: steps + 1,
       history: [...history, [...placedFlowers]],
       placedFlowers: [
         ...placedFlowers.filter((p) => !(p.row === flower.row && p.col === flower.col)),
@@ -43,10 +83,11 @@ export const useGameStore = create<GameState & GameActions>((set, get) => ({
   },
 
   removePlacedFlower: (placedId) => {
-    const { placedFlowers, history } = get();
+    const { placedFlowers, history, steps } = get();
     const target = placedFlowers.find((p) => p.id === placedId);
     if (!target) return;
     set({
+      steps: steps + 1,
       history: [...history, [...placedFlowers]],
       placedFlowers: placedFlowers.filter((p) => p.id !== placedId),
       judgeResult: null,
@@ -54,11 +95,12 @@ export const useGameStore = create<GameState & GameActions>((set, get) => ({
   },
 
   undo: () => {
-    const { history, placedFlowers } = get();
+    const { history, placedFlowers, steps } = get();
     if (history.length === 0) return;
     const newHistory = [...history];
     const previous = newHistory.pop()!;
     set({
+      steps: steps + 1,
       history: newHistory,
       placedFlowers: previous.length === 0 && placedFlowers.length > 0 ? [] : previous,
       judgeResult: null,
@@ -66,9 +108,10 @@ export const useGameStore = create<GameState & GameActions>((set, get) => ({
   },
 
   clearAll: () => {
-    const { placedFlowers, history } = get();
+    const { placedFlowers, history, steps } = get();
     if (placedFlowers.length === 0) return;
     set({
+      steps: steps + 1,
       history: [...history, [...placedFlowers]],
       placedFlowers: [],
       judgeResult: null,
@@ -76,16 +119,40 @@ export const useGameStore = create<GameState & GameActions>((set, get) => ({
   },
 
   submitJudge: () => {
-    const { placedFlowers, currentLevel, completedLevels } = get();
+    const { placedFlowers, currentLevel, levelScores, elapsedTime, steps } = get();
     const level = getCurrentLevel(currentLevel);
     const result: JudgeResult = judgeArrangement(placedFlowers, level);
-    const newCompleted = result.passed && !completedLevels.includes(level.id)
-      ? [...completedLevels, level.id]
-      : completedLevels;
+
+    let newLevelScores = { ...levelScores };
+    let lastScore = null;
+
+    if (result.passed) {
+      const scoreResult = calculateStars(level, elapsedTime, steps);
+      lastScore = scoreResult;
+
+      const currentRecord = levelScores[level.id] || { bestStars: 0, bestTime: null };
+      const newStars = Math.max(currentRecord.bestStars, scoreResult.stars) as 0 | 1 | 2 | 3;
+      const newTime =
+        currentRecord.bestTime === null
+          ? scoreResult.timeUsed
+          : Math.min(currentRecord.bestTime, scoreResult.timeUsed);
+
+      newLevelScores[level.id] = {
+        bestStars: newStars,
+        bestTime: newTime,
+      };
+
+      saveLevelScore(level.id, {
+        bestStars: newStars,
+        bestTime: newTime,
+      });
+    }
+
     set({
       isJudging: true,
       judgeResult: result,
-      completedLevels: newCompleted,
+      levelScores: newLevelScores,
+      lastScore,
     });
   },
 
@@ -105,6 +172,10 @@ export const useGameStore = create<GameState & GameActions>((set, get) => ({
         history: [],
         isJudging: false,
         judgeResult: null,
+        startTime: null,
+        elapsedTime: 0,
+        steps: 0,
+        lastScore: null,
       });
     }
   },
@@ -117,6 +188,10 @@ export const useGameStore = create<GameState & GameActions>((set, get) => ({
         history: [],
         isJudging: false,
         judgeResult: null,
+        startTime: null,
+        elapsedTime: 0,
+        steps: 0,
+        lastScore: null,
       });
     }
   },
